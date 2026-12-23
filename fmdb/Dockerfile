@@ -44,6 +44,24 @@ RUN mvn -f /home/fmdb/pom.xml clean package
 
 FROM payara/server-full:7.2026.4-jdk25
 
+# Add extra CA certificates (the SwissSign root and intermediates) to Payara's truststore.
+# Payara reads this store, not the JDK's, because domain.xml sets
+# -Djavax.net.ssl.trustStore=${com.sun.aas.instanceRoot}/config/cacerts.p12
+# SSL_TRUST_BASE64 is a base64-encoded PEM bundle of one or more certificates. The build
+# skips this step if it is empty (for example in local development builds).
+ARG SSL_TRUST_BASE64
+RUN if [ -n "$SSL_TRUST_BASE64" ]; then \
+      set -e; \
+      echo "$SSL_TRUST_BASE64" | base64 -d > /tmp/ca-bundle.pem; \
+      awk '/BEGIN CERTIFICATE/{n++} n>0{print > ("/tmp/ca-" n ".pem")}' /tmp/ca-bundle.pem; \
+      for f in /tmp/ca-[0-9]*.pem; do \
+        keytool -importcert -noprompt -trustcacerts -alias "extra-$(basename "$f" .pem)" -file "$f" \
+          -keystore /opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12 \
+          -storetype PKCS12 -storepass changeit; \
+      done; \
+      rm -f /tmp/ca-bundle.pem /tmp/ca-*.pem; \
+    fi
+
 # For more information regarding custom Payara docker images see the docs:
 # https://docs.payara.fish/community/docs/7.2025.1.Beta1/Technical%20Documentation/Payara%20Server%20Documentation/Payara%20Server%20Docker%20Image.html
 COPY fmdb/pre-boot-commands.asadmin $PREBOOT_COMMANDS
