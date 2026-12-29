@@ -36,6 +36,7 @@ resource "aws_cloudfront_distribution" "fmdb_distribution" {
   
   enabled             = true
   is_ipv6_enabled     = true
+  aliases             = [var.domain]
   comment             = "fmdb-cloudfront"
 
 #   # Configure logging here if required 	
